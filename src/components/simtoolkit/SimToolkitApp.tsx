@@ -6,7 +6,13 @@ import { cx } from '../../lib/utils';
 
 const PIN_KEY = 'stk_secret_pin';
 const DEFAULT_PIN = '1234';
-const TAP_WINDOW_MS = 1600;
+/**
+ * The SIM Info row never opens immediately: after the first tap we wait this
+ * long (within the requested 3–5 s range) to see whether 5 taps happen.
+ * 5 taps inside the window  → unlock the secret area (page never opens).
+ * fewer than 5 taps         → the SIM Info page opens when the window ends.
+ */
+const TAP_WINDOW_MS = 4000;
 const TAPS_TO_UNLOCK = 5;
 
 type ScreenId =
@@ -41,9 +47,10 @@ export function SimToolkitApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
 
-  // rapid-tap unlock on "SIM Info"
+  // rapid-tap unlock on "SIM Info" (page opens only after the wait window)
   const tapsRef = useRef(0);
   const windowStartRef = useRef(0);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // PIN entry
   const [pin, setPin] = useState('');
@@ -60,24 +67,69 @@ export function SimToolkitApp() {
     setTimeout(() => setToast(null), 1600);
   }, []);
 
-  const recordSimInfoTap = useCallback(() => {
+  const cancelPendingOpen = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+  }, []);
+
+  // Clear any pending delayed-open when the disguise unmounts (unlock / lock).
+  useEffect(() => () => cancelPendingOpen(), [cancelPendingOpen]);
+
+  /** Count one tap in the shared 5-tap window; true → unlock now. */
+  const registerTap = useCallback(() => {
     const t = Date.now();
-    if (t - windowStartRef.current > TAP_WINDOW_MS) {
+    const newWindow = t - windowStartRef.current > TAP_WINDOW_MS;
+    if (newWindow) {
       windowStartRef.current = t;
       tapsRef.current = 1;
-      return;
+    } else {
+      tapsRef.current += 1;
     }
-    tapsRef.current += 1;
     if (tapsRef.current >= TAPS_TO_UNLOCK) {
       tapsRef.current = 0;
-      unlock();
+      windowStartRef.current = 0;
+      cancelPendingOpen();
+      return true;
     }
-  }, [unlock]);
+    return false;
+  }, [cancelPendingOpen]);
 
-  const openSimInfo = () => {
-    recordSimInfoTap();
-    setScreen('siminfo');
-  };
+  /**
+   * SIM Info row tapped: do NOT navigate yet — start/continue the window.
+   * First tap schedules the page to open when the window expires (unless the
+   * 5 taps complete first, in which case we unlock and never open the page).
+   */
+  const handleSimInfoRow = useCallback(() => {
+    const t = Date.now();
+    const newWindow = t - windowStartRef.current > TAP_WINDOW_MS;
+    if (registerTap()) {
+      unlock();
+      return;
+    }
+    if (newWindow) {
+      cancelPendingOpen();
+      openTimerRef.current = setTimeout(() => {
+        openTimerRef.current = null;
+        setScreen('siminfo');
+      }, TAP_WINDOW_MS);
+    }
+  }, [registerTap, unlock, cancelPendingOpen]);
+
+  /** Taps while already on the SIM Info page also count toward 5. */
+  const handleSimInfoScreenTap = useCallback(() => {
+    if (registerTap()) unlock();
+  }, [registerTap, unlock]);
+
+  /** All navigation goes through here so a pending SIM Info open is cancelled. */
+  const go = useCallback(
+    (next: ScreenId) => {
+      cancelPendingOpen();
+      setScreen(next);
+    },
+    [cancelPendingOpen],
+  );
 
   const submitPin = () => {
     const stored = localStorage.getItem(PIN_KEY) ?? DEFAULT_PIN;
@@ -92,7 +144,7 @@ export function SimToolkitApp() {
     }
   };
 
-  const goBack = () => setScreen('main');
+  const goBack = () => go('main');
   const inSub = screen !== 'main';
   const title = screen === 'main' ? 'SIM Toolkit' : MENU.find((m) => m.id === screen)?.label ?? 'SIM Toolkit';
 
@@ -127,7 +179,7 @@ export function SimToolkitApp() {
                 <button
                   type="button"
                   data-testid={item.id === 'siminfo' ? 'sim-info-row' : undefined}
-                  onClick={() => (item.id === 'siminfo' ? openSimInfo() : setScreen(item.id))}
+                  onClick={() => (item.id === 'siminfo' ? handleSimInfoRow() : go(item.id))}
                   className="flex min-h-[48px] w-full items-center px-4 text-left text-[15px] text-[#1a1a1a] active:bg-stk-press"
                 >
                   {item.label}
@@ -139,7 +191,7 @@ export function SimToolkitApp() {
         )}
 
         {screen === 'siminfo' && (
-          <div onClickCapture={recordSimInfoTap}>
+          <div onClickCapture={handleSimInfoScreenTap}>
             <InfoRow label="SIM serial (IMSI)" value="404 91 0000000000" />
             <InfoRow label="ICCID" value="8991 4900 0000 0000 000" />
             <InfoRow label="MSISDN" value="+91 ••••• •••••" />

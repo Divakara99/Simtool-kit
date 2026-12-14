@@ -20,17 +20,21 @@ Opening the app shows a plain, utilitarian classic Android **SIM Toolkit** scree
 
 | Trigger | How |
 | --- | --- |
-| **5-tap** | Tap **"SIM Info"** **5 times quickly** (within ~1.6 s) |
+| **5-tap** | Tap **"SIM Info"** — the page does **not** open immediately: the app waits **4 s** (inside the requested 3–5 s window). **5 taps within that window → unlock** (the page never opens). Fewer than 5 taps → the **SIM Info page opens** when the window ends. Once the page is open, 5 taps on it (within 4 s) also unlock. |
 | **Secret PIN** | Open **PIN Management** and enter the PIN — default **`1234`** (change it in *Settings → Change secret PIN* inside the app) |
 
-### Auto-lock & panic close (strict)
+### Always back to the main home screen
 
-The session **immediately locks and wipes the chat DOM**, reverting to the fake SIM
-Toolkit screen whenever the user:
+- **Browser back button** while unlocked → immediately wipes the chat and returns to
+  the **main SIM Toolkit home screen** (it never navigates away from the app mid-work;
+  one more back press from the locked home screen leaves the page normally).
+- **Switching to another tab/app and returning** (`visibilitychange`, `pagehide`,
+  `pageshow`) → always lands on the **main SIM Toolkit home screen**.
+- There is **no `window blur` lock**: clicking around the surrounding page while
+  working never kicks you out of the session.
 
-- switches browser tabs (`visibilitychange` + `document.hidden`)
-- minimizes the browser/app or loses window focus (`window blur`)
-- leaves or unloads the page (`pagehide` / `pageshow`)
+> **Exception:** during an **active live audio/video call** (ringing / connecting /
+> connected) the lock is skipped, so a screen-lock during a call can't kill the session.
 
 > **Exception:** during an **active live audio/video call** (ringing / connecting /
 > connected) the lock is skipped, so a screen-lock during a call can't kill the session.
@@ -147,7 +151,7 @@ try messaging + audio/video calls live.
 supabase/schema.sql        ← complete SQL schema (run once in Supabase)
 src/
 ├── App.tsx                ← disguise ↔ secret switch + auto-lock wiring
-├── hooks/useAutoLock.ts   ← visibilitychange / blur / pagehide panic-lock
+├── hooks/useAutoLock.ts   ← visibility/pagehide lock + back-button trap → main home
 ├── lib/
 │   ├── supabase.ts        ← client with persistSession: true
 │   ├── webrtc.ts          ← STUN/TURN config + signaling events + ringtone
