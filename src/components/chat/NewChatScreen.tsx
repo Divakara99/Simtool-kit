@@ -23,6 +23,8 @@ export function NewChatScreen({
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [selfMatched, setSelfMatched] = useState<string | null>(null);
   const [selected, setSelected] = useState<Profile[]>([]);
   const [groupName, setGroupName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,18 +35,29 @@ export function NewChatScreen({
     const term = sanitizeSearchTerm(q.trim());
     if (!term) {
       setResults([]);
+      setSelfMatched(null);
+      setSearchError(false);
       return;
     }
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('profiles')
           .select('*')
           .ilike('username', `${term}%`)
           .limit(25);
-        setResults(((data ?? []) as Profile[]).filter((p) => p.id !== me));
-        (data ?? []).forEach((p) => upsertProfile(p as Profile));
+        if (error) throw error;
+        const raw = (data ?? []) as Profile[];
+        const self = me ? raw.find((p) => p.id === me) : undefined;
+        setSelfMatched(self?.username ?? null);
+        setResults(raw.filter((p) => p.id !== me));
+        setSearchError(false);
+        raw.forEach((p) => upsertProfile(p));
+      } catch {
+        setResults([]);
+        setSelfMatched(null);
+        setSearchError(true);
       } finally {
         setSearching(false);
       }
@@ -159,8 +172,25 @@ export function NewChatScreen({
             Search and select contacts to add to the group.
           </p>
         )}
-        {q && !searching && results.length === 0 && (
-          <p className="px-4 py-6 text-center text-[13.5px] text-[#667781]">No users found.</p>
+        {q && !searching && searchError && (
+          <p className="px-4 py-6 text-center text-[13.5px] text-red-500">
+            Search failed — check your connection and try again.
+          </p>
+        )}
+        {q && !searching && !searchError && results.length === 0 && selfMatched && (
+          <div className="px-6 py-6 text-center text-[13.5px] text-[#667781]">
+            <p>
+              <strong>@{selfMatched}</strong> is your own account — you can&apos;t message
+              yourself.
+            </p>
+            <p className="mt-1">Search for a different username to start a chat.</p>
+          </div>
+        )}
+        {q && !searching && !searchError && results.length === 0 && !selfMatched && (
+          <div className="px-6 py-6 text-center text-[13.5px] text-[#667781]">
+            <p>No users found.</p>
+            <p className="mt-1">Usernames are unique — check the spelling.</p>
+          </div>
         )}
         {results.map((p) => (
           <button
