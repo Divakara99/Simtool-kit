@@ -134,6 +134,45 @@ try messaging + audio/video calls live.
 
 ---
 
+## ☁️ Deploy to Netlify
+
+The repo ships with [`netlify.toml`](netlify.toml) (build command, publish dir,
+Node 20, SPA fallback) plus a committed `.env`, so a deploy needs **zero extra
+configuration** — the Supabase URL + anon key are public client values that Vite
+bakes into the bundle anyway.
+
+**Option A — Git integration (recommended; auto-deploys on every push):**
+
+1. Go to [app.netlify.com](https://app.netlify.com) → **Add new site** →
+   **Import an existing project** → **GitHub**
+2. Authorize Netlify and pick **`Divakara99/Simtool-kit`**
+3. Pick the branch: `main` (merge PR #1 first) — or
+   `arena/e18fd89c-simtool-kit` to deploy this branch as-is
+4. Build command & publish directory are pre-filled from `netlify.toml`
+   (`npm run build` / `dist`) — leave them as-is
+5. **Deploy** → live at `https://<site-name>.netlify.app` in about a minute
+
+**Option B — drag & drop (instant, no GitHub needed):**
+
+```bash
+npm run build        # produces dist/ (already contains _redirects)
+```
+Then drop the **`dist`** folder onto [app.netlify.com/drop](https://app.netlify.com/drop).
+
+**Option C — Netlify CLI (from your own machine):**
+
+```bash
+npm i -g netlify-cli
+netlify init                          # link this repository
+netlify deploy --prod --dir=dist      # build + publish
+```
+
+> Demo logins work immediately on the deployed site (email auto-confirm is on).
+> For calls across strict mobile-carrier NATs, set the optional `VITE_TURN_*`
+> values under **Site settings → Environment variables** on Netlify and redeploy.
+
+---
+
 ## 🗄 Database schema (Supabase)
 
 | Table | Purpose |

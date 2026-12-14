@@ -1,0 +1,15 @@
+# Netlify deployment config — everything is filled in automatically
+# when you import this repo (Add new site → Import an existing project).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# SPA fallback: any unknown path serves the app shell (React state-based
+# routing + the back-button guard both rely on index.html being reachable).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
