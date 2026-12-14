@@ -173,6 +173,36 @@ netlify deploy --prod --dir=dist      # build + publish
 
 ---
 
+## 📱 PWA install (Android / browser)
+
+The app ships a full install setup — open it in Chrome on Android and you get
+an **"Install SIM Toolkit"** banner inside the unlocked chat home (plus an
+**Install app** row in Settings); the browser's own add-to-home-screen prompt
+works too. Installed, it opens in its own window as a normal-looking
+**SIM Toolkit** app icon.
+
+- `public/manifest.webmanifest` — name/icon/start_url, `display: standalone`,
+  theme `#e8e8e8` (matches the carrier-utility look)
+- `public/sw.js` — offline shell (network-first pages, cache-first build
+  assets); registered from `src/main.tsx`
+- `public/icon-192.png` / `icon-512.png` / `icon-180.png` — SIM-card icons
+  (maskable-safe)
+- `src/hooks/useInstallPrompt.ts` — captures `beforeinstallprompt` and drives
+  the banner / Settings row
+
+### Android scroll & keyboard behaviour
+- The **document itself never scrolls** (`overscroll-behavior: none`, fixed
+  `100dvh` frame with `100vh` fallback) — only the message list scrolls, so
+  the chat header stays pinned up top and the composer stays pinned at the
+  bottom while you swipe
+- `interactive-widget=resizes-content` in the viewport meta makes the layout
+  shrink when the on-screen keyboard opens — the type box rises above the
+  keyboard instead of the page panning the header off-screen
+- The message list uses `overscroll-y-contain`, so swipes never chain into
+  pull-to-refresh or rubber-banding
+
+---
+
 ## 🗄 Database schema (Supabase)
 
 | Table | Purpose |

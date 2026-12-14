@@ -285,8 +285,12 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* ---- messages ---- */}
-      <div ref={scrollRef} className="relative flex-1 overflow-y-auto py-2" style={{ background: '#efeae2' }}>
+      {/* ---- messages (the ONLY thing that scrolls) ---- */}
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-2"
+        style={{ background: '#efeae2' }}
+      >
         <div className="mx-auto mb-2 max-w-md rounded bg-[#ffeecd] px-3 py-1 text-center text-[12px] text-[#54656f]">
           🔒 Messages are end-of-session private — stored with strict row-level security.
         </div>

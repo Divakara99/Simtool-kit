@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Camera, Check, LogOut, KeyRound } from 'lucide-react';
+import { ArrowLeft, Camera, Check, LogOut, KeyRound, Download } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { uploadMedia } from '../../lib/storage';
 import { useAppStore } from '../../store/useAppStore';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { Avatar } from './ui';
 import { cx } from '../../lib/utils';
 
@@ -28,6 +29,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const [pinOpen, setPinOpen] = useState(false);
   const [newPin, setNewPin] = useState('');
   const [pinNotice, setPinNotice] = useState<string | null>(null);
+  const { canPrompt, promptInstall } = useInstallPrompt();
 
   // sync form when profile finishes loading (or updates elsewhere)
   useEffect(() => {
@@ -189,6 +191,20 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
 
         {/* security */}
         <div className="mt-3 bg-white">
+          {canPrompt && (
+            <>
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="flex min-h-[54px] w-full items-center gap-3 px-4 text-left active:bg-black/5"
+              >
+                <Download size={20} className="text-[#54656f]" />
+                <span className="flex-1 text-[15px] text-[#111b21]">Install app</span>
+                <span className="text-[13px] text-[#8696a0]">home screen</span>
+              </button>
+              <div className="ml-4 h-px bg-[#f0f2f5]" />
+            </>
+          )}
           <button
             type="button"
             onClick={() => {

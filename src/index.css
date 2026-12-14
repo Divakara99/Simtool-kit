@@ -19,6 +19,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* never let the document itself scroll — only inner lists do.
+   keeps the chat header pinned up top and the composer pinned at the
+   bottom on Android while the message list scrolls between them. */
+html {
+  overscroll-behavior: none;
+}
+
+/* dynamic viewport height, with a fallback for browsers without dvh
+   (without it the page would grow past the screen and the whole app —
+   header + composer included — would slide around on swipe) */
+.app-frame {
+  height: 100vh;
+  height: 100dvh;
+}
+
 /* prevent long-press selection / callout in the chat UI */
 button,
 input,
@@ -60,6 +75,7 @@ textarea {
   .app-frame {
     border-radius: 18px;
     margin-top: 12px;
+    height: calc(100vh - 24px);
     height: calc(100dvh - 24px);
     border: 1px solid rgba(0, 0, 0, 0.15);
   }

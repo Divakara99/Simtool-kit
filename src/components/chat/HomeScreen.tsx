@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageSquare, CircleDashed, Phone, Search, MoreVertical, X, PenSquare, Users } from 'lucide-react';
+import { MessageSquare, CircleDashed, Phone, Search, MoreVertical, X, PenSquare, Users, Download } from 'lucide-react';
 import { ChatList } from './ChatList';
 import { StatusScreen } from './StatusScreen';
 import { CallHistoryScreen } from './CallHistoryScreen';
@@ -7,6 +7,7 @@ import { BottomSheet, SheetItem } from './ui';
 import { cx } from '../../lib/utils';
 import { useCallStore } from '../../store/useCallStore';
 import { useChatStore } from '../../store/useChatStore';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 
 type Tab = 'chats' | 'status' | 'calls';
 
@@ -23,6 +24,10 @@ export function HomeScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const { canPrompt, promptInstall } = useInstallPrompt();
+  const [installDismissed, setInstallDismissed] = useState(
+    () => localStorage.getItem('stk_install_dismissed') === '1',
+  );
 
   const title = tab === 'chats' ? 'Chats' : tab === 'status' ? 'Status' : 'Calls';
 
@@ -75,6 +80,39 @@ export function HomeScreen({
           )}
         </div>
       </div>
+
+      {/* PWA install banner — shows once when the browser offers install */}
+      {canPrompt && !installDismissed && (
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-[#e9edef] bg-[#e7f8f3] px-4 py-2.5">
+          <Download size={17} className="shrink-0 text-chat-accent" />
+          <span className="flex-1 text-[13px] leading-snug text-[#111b21]">
+            Install SIM Toolkit on your home screen
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void promptInstall().then(() => {
+                setInstallDismissed(true);
+                localStorage.setItem('stk_install_dismissed', '1');
+              });
+            }}
+            className="shrink-0 rounded-full bg-chat-accent px-3.5 py-1.5 text-[12.5px] font-medium text-white active:scale-95"
+          >
+            Install
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss install banner"
+            onClick={() => {
+              setInstallDismissed(true);
+              localStorage.setItem('stk_install_dismissed', '1');
+            }}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#667781] active:bg-black/5"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       {/* tab content */}
       <div className="flex min-h-0 flex-1 flex-col">

@@ -21,7 +21,7 @@ export default function App() {
   }, [unlocked]);
 
   return (
-    <div className="app-frame relative mx-auto flex h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden bg-stk-bg shadow-2xl">
+    <div className="app-frame relative mx-auto flex w-full max-w-[480px] flex-col overflow-hidden bg-stk-bg shadow-2xl">
       {!unlocked ? (
         <SimToolkitApp />
       ) : (
