@@ -83,7 +83,7 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: numb
   };
 }
 
-/** Strip wildcard characters a user could inject into a LIKE pattern. */
+/** Strip wildcard/separator characters a user could inject into a LIKE/OR pattern. */
 export function sanitizeSearchTerm(q: string): string {
-  return q.replace(/[%_*/\\?]/g, '').slice(0, 30);
+  return q.replace(/[%_*/\\?:,()]/g, '').slice(0, 30);
 }

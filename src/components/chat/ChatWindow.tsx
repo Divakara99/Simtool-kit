@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
+import { ArrowLeft, Phone, Video, MoreVertical, X } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore } from '../../store/useChatStore';
 import { useCallStore } from '../../store/useCallStore';
@@ -24,8 +24,11 @@ export function ChatWindow() {
 
   const [reply, setReply] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
-  const [actionMsg, setActionMsg] = useState<Message | null>(null);
-  const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  // press & hold selection mode → top-right ⋮ menu (delete/edit/forward/status…)
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selMenuOpen, setSelMenuOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [forwardIds, setForwardIds] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [starredOpen, setStarredOpen] = useState(false);
@@ -59,16 +62,15 @@ export function ChatWindow() {
     item?.chat.type === 'group'
       ? (item.chat.name ?? 'Group')
       : (item?.other?.display_name || item?.other?.username || 'Unknown');
+  // Privacy: once a chat is open, names/emails are never displayed inside it.
+  const displayTitle = 'Chat';
   const other: Profile | null = item?.other ?? null;
   const iBlocked = other ? blockedIds.includes(other.id) : false;
 
   const typingIds = Object.keys(typingMap[chatId] ?? {});
   const statusLine = useMemo(() => {
     if (typingIds.length > 0) {
-      if (item?.chat.type === 'group') {
-        const names = typingIds.map((id) => profiles[id]?.username ?? 'someone');
-        return `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} typing…`;
-      }
+      // No names while chatting — "typing…" for both1-on-1 and groups.
       return 'typing…';
     }
     if (item?.chat.type === 'group') return `${(item.members?.length ?? 0) + 1} participants`;
@@ -108,6 +110,29 @@ export function ChatWindow() {
       </div>
     );
   }
+
+  // ---------- press & hold selection → top-right ⋮ ----------
+  const selectionMode = selectedIds.length > 0;
+  const selectedMessages = msgs.filter((m) => selectedIds.includes(m.id));
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setSelMenuOpen(false);
+  };
+  const toggleSelect = (m: Message) =>
+    setSelectedIds((ids) => (ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id]));
+  const longPressSelect = (m: Message) =>
+    setSelectedIds((ids) => (ids.includes(m.id) ? ids : [...ids, m.id]));
+  const firstSelected = selectedMessages[0] ?? null;
+  const canEdit =
+    selectedMessages.length === 1 &&
+    firstSelected?.sender_id === me &&
+    firstSelected.type === 'text' &&
+    !firstSelected.deleted_for_everyone;
+  const canDeleteEveryone =
+    selectedMessages.length > 0 &&
+    selectedMessages.every((m) => m.sender_id === me && !m.deleted_for_everyone);
+  const allStarred =
+    selectedMessages.length > 0 && selectedMessages.every((m) => m.starred_by.includes(me ?? ''));
 
   // ---------- actions ----------
   const sendText = async (text: string) => {
@@ -189,54 +214,78 @@ export function ChatWindow() {
 
   return (
     <div className="absolute inset-0 z-30 flex flex-col bg-chat-bg">
-      {/* ---- header ---- */}
-      <div className="flex h-14 shrink-0 items-center gap-2 bg-chat-panel px-1.5 text-white shadow">
-        <button
-          type="button"
-          onClick={() => useChatStore.getState().closeChat()}
-          className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
-          aria-label="Back"
-        >
-          <ArrowLeft size={22} />
-        </button>
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => setContactOpen(true)}>
-          <Avatar profile={other} chat={item?.chat ?? null} size={38} showOnline={item?.chat.type === 'direct'} online={!!(other && online[other.id])} />
-          <span className="min-w-0">
-            <span className="block truncate text-[16px] leading-tight">{title}</span>
-            <span className={cx('block truncate text-[12.5px]', typingIds.length ? 'text-[#8ee6c5]' : 'text-white/75')}>
-              {statusLine}
-            </span>
+      {/* ---- header (selection mode ⇄ normal) ---- */}
+      {selectionMode ? (
+        <div className="flex h-14 shrink-0 items-center gap-2 bg-chat-panel px-1.5 text-white shadow">
+          <button
+            type="button"
+            onClick={clearSelection}
+            className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+            aria-label="Clear selection"
+          >
+            <X size={22} />
+          </button>
+          <span className="flex-1 text-[16px] font-medium">
+            {selectedMessages.length} selected
           </span>
-        </button>
-        {item?.chat.type === 'direct' && other && (
-          <>
-            <button
-              type="button"
-              onClick={() => startCall('video')}
-              className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
-              aria-label="Video call"
-            >
-              <Video size={21} />
-            </button>
-            <button
-              type="button"
-              onClick={() => startCall('audio')}
-              className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
-              aria-label="Voice call"
-            >
-              <Phone size={19} />
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
-          aria-label="Menu"
-        >
-          <MoreVertical size={21} />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setSelMenuOpen(true)}
+            className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+            aria-label="Message options"
+          >
+            <MoreVertical size={21} />
+          </button>
+        </div>
+      ) : (
+        <div className="flex h-14 shrink-0 items-center gap-2 bg-chat-panel px-1.5 text-white shadow">
+          <button
+            type="button"
+            onClick={() => useChatStore.getState().closeChat()}
+            className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+            aria-label="Back"
+          >
+            <ArrowLeft size={22} />
+          </button>
+          <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => setContactOpen(true)}>
+            <Avatar profile={other} chat={item?.chat ?? null} size={38} showOnline={item?.chat.type === 'direct'} online={!!(other && online[other.id])} />
+            <span className="min-w-0">
+              <span className="block truncate text-[16px] leading-tight">{displayTitle}</span>
+              <span className={cx('block truncate text-[12.5px]', typingIds.length ? 'text-[#8ee6c5]' : 'text-white/75')}>
+                {statusLine}
+              </span>
+            </span>
+          </button>
+          {item?.chat.type === 'direct' && other && (
+            <>
+              <button
+                type="button"
+                onClick={() => startCall('video')}
+                className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+                aria-label="Video call"
+              >
+                <Video size={21} />
+              </button>
+              <button
+                type="button"
+                onClick={() => startCall('audio')}
+                className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+                aria-label="Voice call"
+              >
+                <Phone size={19} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="grid h-10 w-10 place-items-center rounded-full active:bg-white/10"
+            aria-label="Menu"
+          >
+            <MoreVertical size={21} />
+          </button>
+        </div>
+      )}
 
       {/* ---- messages ---- */}
       <div ref={scrollRef} className="relative flex-1 overflow-y-auto py-2" style={{ background: '#efeae2' }}>
@@ -247,8 +296,6 @@ export function ChatWindow() {
           const prev = msgs[i - 1];
           const showDate = !prev || formatDayLabel(prev.created_at) !== formatDayLabel(m.created_at);
           const mine = m.sender_id === me;
-          const senderName =
-            !mine && item?.chat.type === 'group' ? nameOf(m.sender_id) : '';
           return (
             <div key={m.id}>
               {showDate && (
@@ -262,13 +309,17 @@ export function ChatWindow() {
                 <MessageBubble
                   message={m}
                   mine={mine}
-                  senderName={senderName}
-                  senderProfile={profiles[m.sender_id]}
+                  myId={me}
                   status={tickStatus(m)}
+                  selected={selectedIds.includes(m.id)}
                   replyTo={replyById(m.reply_to)}
-                  onOpenActions={setActionMsg}
+                  onLongPress={longPressSelect}
+                  onTap={(target) => {
+                    // plain tap only adjusts an existing selection;
+                    // starting a selection requires press & hold
+                    if (selectedIds.length > 0) toggleSelect(target);
+                  }}
                   onJumpReply={(target) => scrollTo(target.id)}
-                  nameFor={nameOf}
                 />
               </div>
             </div>
@@ -291,7 +342,7 @@ export function ChatWindow() {
       />
 
       {/* ---- chat menu ---- */}
-      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={title}>
+      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={displayTitle}>
         <SheetItem
           label="Contact info"
           onClick={() => {
@@ -360,42 +411,50 @@ export function ChatWindow() {
         )}
       </BottomSheet>
 
-      {/* ---- message actions ---- */}
-      <BottomSheet open={!!actionMsg} onClose={() => setActionMsg(null)} title="Message">
+      {/* ---- selected-message options (⋮ top right) ---- */}
+      <BottomSheet open={selMenuOpen} onClose={() => setSelMenuOpen(false)} title="Message options">
         <SheetItem
           label="Reply"
           onClick={() => {
-            setReply(actionMsg!);
-            setActionMsg(null);
+            if (firstSelected) setReply(firstSelected);
+            clearSelection();
           }}
         />
         <SheetItem
           label="Copy"
           onClick={() => {
-            if (actionMsg) void navigator.clipboard?.writeText(actionMsg.content);
-            setActionMsg(null);
+            const text = selectedMessages.map((m) => m.content).filter(Boolean).join('\n');
+            if (text) void navigator.clipboard?.writeText(text);
+            clearSelection();
           }}
         />
         <SheetItem
           label="Forward"
           onClick={() => {
-            setForwardMsg(actionMsg);
-            setActionMsg(null);
+            setForwardIds(selectedMessages.map((m) => m.id));
+            setSelMenuOpen(false);
           }}
         />
         <SheetItem
-          label={actionMsg?.starred_by.includes(me ?? '') ? 'Remove star' : 'Star message'}
+          label={allStarred ? 'Remove star' : 'Star message'}
           onClick={() => {
-            if (actionMsg) void useChatStore.getState().toggleStar(actionMsg);
-            setActionMsg(null);
+            selectedMessages.forEach((m) => void useChatStore.getState().toggleStar(m));
+            clearSelection();
           }}
         />
-        {actionMsg && actionMsg.sender_id === me && actionMsg.type === 'text' && !actionMsg.deleted_for_everyone && (
+        <SheetItem
+          label="See status (sent / delivered / seen)"
+          onClick={() => {
+            setSelMenuOpen(false);
+            setStatusOpen(true);
+          }}
+        />
+        {canEdit && (
           <SheetItem
             label="Edit"
             onClick={() => {
-              setEditing(actionMsg);
-              setActionMsg(null);
+              if (firstSelected) setEditing(firstSelected);
+              clearSelection();
             }}
           />
         )}
@@ -403,26 +462,57 @@ export function ChatWindow() {
           label="Delete for me"
           danger
           onClick={() => {
-            if (actionMsg) void useChatStore.getState().deleteMessage(actionMsg, 'me');
-            setActionMsg(null);
+            selectedMessages.forEach((m) => void useChatStore.getState().deleteMessage(m, 'me'));
+            clearSelection();
           }}
         />
-        {actionMsg && actionMsg.sender_id === me && !actionMsg.deleted_for_everyone && (
+        {canDeleteEveryone && (
           <SheetItem
             label="Delete for everyone"
             danger
             onClick={() => {
-              if (actionMsg && confirm('Delete this message for everyone?')) {
-                void useChatStore.getState().deleteMessage(actionMsg, 'everyone');
+              if (confirm('Delete selected message(s) for everyone?')) {
+                selectedMessages.forEach((m) => void useChatStore.getState().deleteMessage(m, 'everyone'));
               }
-              setActionMsg(null);
+              clearSelection();
             }}
           />
         )}
       </BottomSheet>
 
+      {/* ---- seen / delivered status ---- */}
+      <BottomSheet open={statusOpen} onClose={() => setStatusOpen(false)} title="Message status">
+        {selectedMessages.map((m) => {
+          const r = receipts[m.id] ?? {};
+          const others = Object.entries(r).filter(([uid]) => uid !== me);
+          const seen = others.some(([, s]) => s === 'read');
+          const delivered = others.some(([, s]) => s === 'delivered') || seen;
+          return (
+            <div key={m.id} className="border-b border-[#f0f2f5] px-4 py-3">
+              <p className="mb-2 line-clamp-2 text-[13.5px] text-[#667781]">
+                {m.deleted_for_everyone ? 'Deleted message' : m.type === 'text' ? m.content : `[${m.type}]`}
+              </p>
+              <div className="flex flex-col gap-1.5 text-[14px] text-[#111b21]">
+                <span>
+                  ✓ Sent · {formatTime(m.created_at)}
+                </span>
+                <span className={delivered ? '' : 'text-[#8696a0]'}>
+                  {delivered ? '✓✓ Delivered' : '✓✓ Not delivered yet'}
+                </span>
+                <span className={seen ? 'font-medium text-[#00a884]' : 'text-[#8696a0]'}>
+                  {seen ? '👁 Seen' : '👁 Not seen yet'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+        <p className="px-4 py-3 text-center text-[12px] text-[#8696a0]">
+          Status updates live as the other person receives and reads.
+        </p>
+      </BottomSheet>
+
       {/* ---- forward picker ---- */}
-      <BottomSheet open={!!forwardMsg} onClose={() => setForwardMsg(null)} title="Forward to">
+      <BottomSheet open={forwardIds.length > 0} onClose={() => setForwardIds([])} title="Forward to">
         {items.map((it) => {
           const name =
             it.chat.type === 'group'
@@ -433,8 +523,11 @@ export function ChatWindow() {
               key={it.chat.id}
               label={name}
               onClick={() => {
-                if (forwardMsg) void useChatStore.getState().forwardMessage(forwardMsg, it.chat.id);
-                setForwardMsg(null);
+                selectedMessages
+                  .filter((m) => forwardIds.includes(m.id))
+                  .forEach((m) => void useChatStore.getState().forwardMessage(m, it.chat.id));
+                setForwardIds([]);
+                clearSelection();
               }}
             />
           );
@@ -471,7 +564,7 @@ export function ChatWindow() {
             }}
             className="flex w-full flex-col gap-0.5 border-b border-[#f0f2f5] px-4 py-3 text-left active:bg-black/5"
           >
-            <span className="text-[12px] text-[#00a884]">{nameOf(m.sender_id)} · {formatTime(m.created_at)}</span>
+            <span className="text-[12px] text-[#00a884]">{m.sender_id === me ? 'You' : 'Contact'} · {formatTime(m.created_at)}</span>
             <span className="truncate text-[14px] text-[#111b21]">
               {m.deleted_for_everyone ? 'Deleted message' : m.type === 'text' ? m.content : `[${m.type}]`}
             </span>
@@ -508,12 +601,13 @@ function ContactSheet({
     <CenterModal open={open} onClose={onClose}>
       <div className="flex flex-col items-center gap-1 pb-3">
         <Avatar profile={profile} size={96} />
+        {/* Privacy inside a chat: no display name, username or email ever. */}
         <div className="mt-2 text-[19px] font-medium text-[#111b21]">
-          {isGroup ? chatTitle : profile?.display_name || profile?.username}
+          {isGroup ? chatTitle : 'Contact'}
         </div>
-        <div className="text-[14px] text-[#667781]">
-          {isGroup ? `${members.length + 1} participants` : `@${profile?.username ?? ''}`}
-        </div>
+        {isGroup && (
+          <div className="text-[14px] text-[#667781]">{members.length + 1} participants</div>
+        )}
         {!isGroup && profile && (
           <div className="text-[13px] text-[#667781]">{formatLastSeen(profile.last_seen, online)}</div>
         )}

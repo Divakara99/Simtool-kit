@@ -55,15 +55,28 @@ only the secret trigger is needed to re-enter; no re-login.
 
 ### Messaging (Supabase Realtime + Storage)
 - Home tabs: **Chats · Status/Updates · Call History**, search bar, **New Chat** button
-- User search **strictly by unique username — never email**
+- **Two-way user search**: by **username or display name** (contains match — a single
+  letter like **"F"** or the person's full name both work) — **never email**
 - **1-on-1 and group chats** with realtime `postgres_changes`
 - Text, **emojis**, **reply-to**, **edit**, **delete for me / for everyone**,
   **forward**, **starred messages**
+- **Message actions via press & hold**: long-press a message to select it, then use
+  the **⋮ (top right)** menu → **Delete · Edit · Forward · See status
+  (sent / delivered / seen)** · Reply · Copy · Star. Plain taps do nothing;
+  tap again to adjust an existing selection, ✕ to exit.
 - Attachments: **photos, videos, documents** and **voice notes** (MediaRecorder)
   stored in the private **`chat-media`** Storage bucket (signed URLs)
 - **Typing indicators**, **online / last-seen** (Supabase Presence),
   **ticks**: ✓ sent → ✓✓ delivered → ✓✓ blue read
 - Chat controls: **archive · pin · mute · clear · block · export chat** (.txt)
+
+### Two-person privacy
+Designed as a private app for **exactly two people** (one account each):
+- **Once a chat is open, no names and no emails are shown** — the header, contact
+  info, call screens and reply quotes use a neutral *Chat / Contact* label with
+  only the avatar, presence and message content visible
+- Emails are never displayed to the other person anywhere in the app (your own
+  email only inside your private Settings)
 
 ### Real two-way calling (WebRTC + Supabase signaling)
 - Real `getUserMedia({ audio: true, video: true })` / `{ audio: true, video: false }`

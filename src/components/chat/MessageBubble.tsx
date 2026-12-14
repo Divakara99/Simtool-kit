@@ -7,40 +7,81 @@ import {
   Star,
   Lock,
 } from 'lucide-react';
-import type { Message, Profile } from '../../types';
+import type { Message } from '../../types';
 import { cx, formatDuration, formatFileSize, formatTime } from '../../lib/utils';
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { MessageTicks } from './MessageTicks';
 
 export type TicksStatus = 'sent' | 'delivered' | 'read';
 
+const LONG_PRESS_MS = 480;
+
 export function MessageBubble({
   message,
   mine,
-  senderName,
-  senderProfile,
+  myId,
   status,
   isReplyTarget,
+  selected,
   replyTo,
-  onOpenActions,
+  onLongPress,
+  onTap,
   onJumpReply,
-  nameFor,
   hidden,
 }: {
   message: Message;
   mine: boolean;
-  senderName: string;
-  senderProfile?: Profile | null;
+  myId?: string;
   status: TicksStatus;
   isReplyTarget?: boolean;
+  selected?: boolean;
   replyTo?: Message | null;
-  onOpenActions: (m: Message) => void;
+  /** press & hold → enter selection mode */
+  onLongPress: (m: Message) => void;
+  /** tap → toggle selection while in selection mode (no-op otherwise) */
+  onTap: (m: Message) => void;
   onJumpReply?: (m: Message) => void;
-  nameFor?: (id: string) => string;
   hidden?: boolean;
 }) {
-  if (hidden) return null;
+  // ---- press & hold to select (scroll cancels; click after hold suppressed) ----
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
+  const clearPress = () => {
+    if (pressTimer.current) {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+    pressStart.current = null;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    clearPress();
+    pressStart.current = { x: e.clientX, y: e.clientY };
+    pressTimer.current = setTimeout(() => {
+      pressTimer.current = null;
+      suppressClickRef.current = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      onLongPress(message);
+    }, LONG_PRESS_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    const s = pressStart.current;
+    if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 12) clearPress();
+  };
+
+  const handleClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onTap(message);
+  };
+
+  if (hidden) return null;
   const deleted = message.deleted_for_everyone;
 
   return (
@@ -50,22 +91,27 @@ export function MessageBubble({
     >
       <div
         className={cx(
-          'relative max-w-[82%] rounded-lg px-2.5 py-1.5 shadow-[0_1px_0.5px_rgba(112,104,96,0.13)]',
+          'relative max-w-[82%] cursor-pointer select-none rounded-lg px-2.5 py-1.5 shadow-[0_1px_0.5px_rgba(112,104,96,0.13)]',
           mine ? 'bg-chat-out' : 'bg-chat-in',
-          isReplyTarget && 'ring-2 ring-chat-accent/70',
+          selected ? 'ring-2 ring-[#00a884] brightness-[0.97]' : isReplyTarget && 'ring-2 ring-chat-accent/70',
         )}
-        onClick={() => onOpenActions(message)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={clearPress}
+        onPointerCancel={clearPress}
+        onPointerLeave={clearPress}
+        onClick={handleClick}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          suppressClickRef.current = true;
+          onLongPress(message);
+        }}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => e.key === 'Enter' && onOpenActions(message)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onLongPress(message);
+        }}
       >
-        {/* group sender name */}
-        {!mine && senderName && (
-          <div className="mb-0.5 text-[12.5px] font-medium" style={{ color: senderProfile ? undefined : '#e91e63' }}>
-            {senderName}
-          </div>
-        )}
-
         {/* reply quote */}
         {replyTo && !deleted && (
           <button
@@ -80,7 +126,7 @@ export function MessageBubble({
             )}
           >
             <span className="text-[12px] font-medium text-[#00a884]">
-              {nameFor ? nameFor(replyTo.sender_id) : 'Contact'}
+              {replyTo.sender_id === myId ? 'You' : 'Contact'}
             </span>
             <span className="line-clamp-2 text-[12.5px] text-[#667781]">
               {previewOf(replyTo)}

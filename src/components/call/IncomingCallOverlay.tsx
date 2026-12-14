@@ -12,14 +12,12 @@ export function IncomingCallOverlay() {
 
   if (phase !== 'incoming') return null;
 
-  const name = peerProfile?.display_name || peerProfile?.username || 'Unknown';
-
+  // Privacy: no name/username/email — avatar only.
   return (
     <div className="fixed inset-0 z-[95] flex flex-col items-center justify-between bg-gradient-to-b from-[#0b3d36] via-[#082a25] to-black px-6 py-10 text-white">
       <div className="flex flex-col items-center gap-3 pt-10">
         <Avatar profile={peerProfile} size={128} />
-        <h2 className="text-[26px] font-medium">{name}</h2>
-        <p className="text-[15px] text-white/75">@{peerProfile?.username ?? ''}</p>
+        <h2 className="text-[26px] font-medium">Contact</h2>
         <div className="mt-2 flex items-center gap-2 text-[17px] text-white/90">
           {type === 'video' ? <Video size={20} /> : <Phone size={18} />}
           <span>Incoming {type === 'video' ? 'video' : 'voice'} call…</span>

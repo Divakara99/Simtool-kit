@@ -90,7 +90,7 @@ export function ActiveCallScreen() {
 
   if (phase !== 'connected' && phase !== 'connecting' && phase !== 'outgoing') return null;
 
-  const name = peerProfile?.display_name || peerProfile?.username || 'Unknown';
+  // Privacy: no name/username/email shown on call screens — avatar only.
   const status =
     phase === 'connected'
       ? formatDuration(duration)
@@ -140,7 +140,6 @@ export function ActiveCallScreen() {
             <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-[#0b3d36] to-black">
               <div className="flex flex-col items-center gap-3">
                 <Avatar profile={peerProfile} size={110} />
-                <div className="text-[19px] font-medium">{name}</div>
                 <div className="text-[15px] text-white/70">{status}</div>
               </div>
             </div>
@@ -174,7 +173,6 @@ export function ActiveCallScreen() {
         /* ---- voice call ---- */
         <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0b3d36] to-black px-6">
           <Avatar profile={peerProfile} size={140} />
-          <div className="text-[24px] font-medium">{name}</div>
           <div className="text-[16px] tabular-nums text-white/80">{status}</div>
           <audio ref={audioRef} autoPlay />
           {!micEnabled && (
@@ -188,9 +186,8 @@ export function ActiveCallScreen() {
       {/* ---- top bar ---- */}
       <div className="absolute left-0 right-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pb-8 pt-10">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[18px] font-medium">{name}</div>
-          <div className="flex items-center gap-2 text-[13.5px] text-white/75">
-            <span className="tabular-nums">{status}</span>
+          <div className="flex items-center gap-2 text-[15px] text-white/85">
+            <span className="tabular-nums font-medium">{status}</span>
             {type === 'video' && <span>· Video call</span>}
           </div>
         </div>

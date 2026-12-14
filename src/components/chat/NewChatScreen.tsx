@@ -42,10 +42,12 @@ export function NewChatScreen({
     setSearching(true);
     const t = setTimeout(async () => {
       try {
+        // Two-way search: by username OR by (display) name — contains match,
+        // so a single letter like "F" or the person's full name both work.
         const { data, error } = await supabase
           .from('profiles')
           .select('*')
-          .ilike('username', `${term}%`)
+          .or(`username.ilike.*${term}*,display_name.ilike.*${term}*`)
           .limit(25);
         if (error) throw error;
         const raw = (data ?? []) as Profile[];
