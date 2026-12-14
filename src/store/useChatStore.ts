@@ -31,7 +31,6 @@ interface ChatState {
   typing: Record<string, Record<string, number>>;
   profiles: Record<string, Profile>;
   online: Record<string, boolean>;
-  blockedIds: string[];
   hidden: Record<string, string[]>;
   unread: Record<string, number>;
   activeChatId: string | null;
@@ -56,9 +55,6 @@ interface ChatState {
   clearChat: (chatId: string) => Promise<void>;
   createDirectChat: (userId: string) => Promise<string | null>;
   createGroupChat: (name: string, members: string[]) => Promise<string | null>;
-  refreshBlocks: () => Promise<void>;
-  blockUser: (userId: string) => Promise<void>;
-  unblockUser: (userId: string) => Promise<void>;
   upsertProfile: (p: Profile) => void;
 }
 
@@ -145,7 +141,6 @@ export const useChatStore = create<ChatState>((set, get) => {
     typing: {},
     profiles: {},
     online: {},
-    blockedIds: [],
     hidden: loadHidden(),
     unread: {},
     activeChatId: null,
@@ -248,9 +243,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         })
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'call_logs' }, ({ new: row }) => {
           handleCallLog(row as CallLog);
-        })
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'blocks' }, scheduleReload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'blocks' }, scheduleReload);
+        });
 
       await dbChannel.subscribe();
 
@@ -264,7 +257,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         get().pruneTyping();
       }, 30_000);
 
-      await Promise.all([get().loadChatList(), get().refreshBlocks()]);
+      await get().loadChatList();
     },
 
     // -------------------------------------------------------------------------
@@ -302,7 +295,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         online: {},
         unread: {},
         activeChatId: null,
-        // profiles + blockedIds + hidden ids are non-sensitive caches; keep them
+        // profiles + hidden-message ids are non-sensitive caches; keep them
       });
     },
 
@@ -597,24 +590,6 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
       await get().loadChatList();
       return data as string;
-    },
-
-    refreshBlocks: async () => {
-      if (!myId) return;
-      const { data } = await supabase.from('blocks').select('blocked_id').eq('blocker_id', myId);
-      set({ blockedIds: (data ?? []).map((r) => r.blocked_id as string) });
-    },
-
-    blockUser: async (userId) => {
-      if (!myId) return;
-      await supabase.from('blocks').insert({ blocker_id: myId, blocked_id: userId }).then(() => undefined);
-      set((s) => ({ blockedIds: [...s.blockedIds, userId] }));
-    },
-
-    unblockUser: async (userId) => {
-      if (!myId) return;
-      await supabase.from('blocks').delete().eq('blocker_id', myId).eq('blocked_id', userId).then(() => undefined);
-      set((s) => ({ blockedIds: s.blockedIds.filter((x) => x !== userId) }));
     },
 
     upsertProfile: (p) => {

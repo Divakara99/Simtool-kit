@@ -4,6 +4,7 @@ export interface Profile {
   display_name: string;
   avatar_url: string | null;
   about: string;
+  gender: 'male' | 'female' | null;
   last_seen: string;
   created_at: string;
 }

@@ -15,6 +15,7 @@ create table if not exists public.profiles (
   display_name text not null default '',
   avatar_url   text,
   about        text not null default 'Hey there! I am using SIM Toolkit.',
+  gender       text check (gender in ('male', 'female')),
   last_seen    timestamptz not null default now(),
   created_at   timestamptz not null default now()
 );
@@ -57,6 +58,7 @@ declare
   v_username text;
   v_base     text;
   v_suffix   int := 0;
+  v_gender   text;
 begin
   v_base := lower(coalesce(
     new.raw_user_meta_data ->> 'username',
@@ -76,11 +78,18 @@ begin
     v_username := substr(v_base, 1, 16) || '_' || v_suffix::text;
   end loop;
 
-  insert into public.profiles (id, username, display_name)
+  if coalesce(new.raw_user_meta_data ->> 'gender', '') in ('male', 'female') then
+    v_gender := new.raw_user_meta_data ->> 'gender';
+  else
+    v_gender := null;
+  end if;
+
+  insert into public.profiles (id, username, display_name, gender)
   values (
     new.id,
     v_username,
-    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), v_username)
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), v_username),
+    v_gender
   )
   on conflict (id) do nothing;
 
@@ -552,37 +561,7 @@ grant select, insert, update, delete on
 to authenticated;
 
 -- ============================================================================
--- 11. BLOCKS  (one user blocks another — enforced client-side on messaging)
--- ============================================================================
-create table if not exists public.blocks (
-  blocker_id uuid not null references public.profiles (id) on delete cascade,
-  blocked_id uuid not null references public.profiles (id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (blocker_id, blocked_id)
-);
-
-alter table public.blocks enable row level security;
-
-drop policy if exists "blocks_select_own" on public.blocks;
-create policy "blocks_select_own"
-  on public.blocks for select
-  to authenticated
-  using (blocker_id = auth.uid());
-
-drop policy if exists "blocks_insert_own" on public.blocks;
-create policy "blocks_insert_own"
-  on public.blocks for insert
-  to authenticated
-  with check (blocker_id = auth.uid());
-
-drop policy if exists "blocks_delete_own" on public.blocks;
-create policy "blocks_delete_own"
-  on public.blocks for delete
-  to authenticated
-  using (blocker_id = auth.uid());
-
--- ============================================================================
--- 12. RPCs — create direct / group chats atomically (bypass RLS as definer)
+-- 11. RPCs — create direct / group chats atomically (bypass RLS as definer)
 -- ============================================================================
 create or replace function public.get_or_create_direct_chat(p_other uuid)
 returns uuid
@@ -641,9 +620,9 @@ $$;
 
 grant execute on function public.get_or_create_direct_chat(uuid) to authenticated;
 grant execute on function public.create_group_chat(text, uuid[]) to authenticated;
-grant select, insert, update, delete on public.blocks to authenticated;
 
 -- ============================================================================
 -- Done. Tables: profiles, chats, chat_members, messages, message_receipts,
--- call_logs, statuses, status_views, blocks.
+-- call_logs, statuses, status_views. (Account blocking was removed by request;
+-- profiles.gender powers the F / M people-search.)
 -- ============================================================================

@@ -21,6 +21,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
   const [about, setAbout] = useState(profile?.about ?? '');
+  const [gender, setGender] = useState<'male' | 'female' | ''>(profile?.gender ?? '');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +35,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
     setDisplayName(profile.display_name ?? '');
     setUsername(profile.username ?? '');
     setAbout(profile.about ?? '');
+    setGender(profile.gender ?? '');
   }, [profile]);
 
   const save = async () => {
@@ -44,6 +46,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         display_name: displayName.trim(),
         username,
         about: about.trim(),
+        gender: gender === 'male' || gender === 'female' ? gender : null,
       });
       setNotice(err ?? 'Profile updated.');
     } finally {
@@ -144,8 +147,35 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
             value={about}
             onChange={(e) => setAbout(e.target.value)}
             rows={2}
-            className="w-full resize-none rounded-lg border border-[#e9edef] px-3 py-2.5 text-[15px] outline-none focus:border-chat-accent"
+            className="mb-3 w-full resize-none rounded-lg border border-[#e9edef] px-3 py-2.5 text-[15px] outline-none focus:border-chat-accent"
           />
+          <label className="mb-1 block text-[12.5px] text-[#667781]">
+            Gender — powers the F / M search
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setGender('male')}
+              className={
+                gender === 'male'
+                  ? 'rounded-lg border-2 border-chat-accent bg-[#e7f8f3] py-2.5 text-[15px] font-medium text-[#00695c]'
+                  : 'rounded-lg border border-[#e9edef] bg-white py-2.5 text-[15px] text-[#667781]'
+              }
+            >
+              Male
+            </button>
+            <button
+              type="button"
+              onClick={() => setGender('female')}
+              className={
+                gender === 'female'
+                  ? 'rounded-lg border-2 border-chat-accent bg-[#e7f8f3] py-2.5 text-[15px] font-medium text-[#00695c]'
+                  : 'rounded-lg border border-[#e9edef] bg-white py-2.5 text-[15px] text-[#667781]'
+              }
+            >
+              Female
+            </button>
+          </div>
           {notice && <p className="mt-2 text-[13px] text-chat-accent">{notice}</p>}
           <button
             type="button"

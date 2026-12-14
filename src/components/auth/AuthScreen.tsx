@@ -16,6 +16,7 @@ export function AuthScreen() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [gender, setGender] = useState<'male' | 'female' | ''>('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,11 @@ export function AuthScreen() {
           setError('Pick a username (3+ characters: a-z, 0-9, _).');
           return;
         }
-        const err = await signUp(email, password, username, displayName);
+        if (gender !== 'male' && gender !== 'female') {
+          setError('Please choose Male or Female — it powers the F / M search.');
+          return;
+        }
+        const err = await signUp(email, password, username, displayName, gender);
         if (err) setError(err);
         else setNotice('Account created — welcome.');
       }
@@ -90,6 +95,30 @@ export function AuthScreen() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGender('male')}
+                  className={
+                    gender === 'male'
+                      ? 'rounded-lg border-2 border-chat-accent bg-[#e7f8f3] py-2.5 text-[15px] font-medium text-[#00695c]'
+                      : 'rounded-lg border border-[#d0d7de] bg-white py-2.5 text-[15px] text-[#667781]'
+                  }
+                >
+                  Male
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGender('female')}
+                  className={
+                    gender === 'female'
+                      ? 'rounded-lg border-2 border-chat-accent bg-[#e7f8f3] py-2.5 text-[15px] font-medium text-[#00695c]'
+                      : 'rounded-lg border border-[#d0d7de] bg-white py-2.5 text-[15px] text-[#667781]'
+                  }
+                >
+                  Female
+                </button>
+              </div>
             </>
           )}
           <input

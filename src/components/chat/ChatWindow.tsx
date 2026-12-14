@@ -17,7 +17,6 @@ export function ChatWindow() {
   const online = useChatStore((s) => s.online);
   const typingMap = useChatStore((s) => s.typing);
   const receipts = useChatStore((s) => s.receipts);
-  const blockedIds = useChatStore((s) => s.blockedIds);
   const me = useAuthStore((s) => s.session?.user.id);
 
   const item = items.find((i) => i.chat.id === chatId);
@@ -65,7 +64,6 @@ export function ChatWindow() {
   // Privacy: once a chat is open, names/emails are never displayed inside it.
   const displayTitle = 'Chat';
   const other: Profile | null = item?.other ?? null;
-  const iBlocked = other ? blockedIds.includes(other.id) : false;
 
   const typingIds = Object.keys(typingMap[chatId] ?? {});
   const statusLine = useMemo(() => {
@@ -338,7 +336,6 @@ export function ChatWindow() {
         onCancelReply={() => setReply(null)}
         editing={editing ? { id: editing.id, content: editing.content } : null}
         onCancelEdit={() => setEditing(null)}
-        disabledReason={iBlocked ? 'You blocked this contact. Unblock to send messages.' : null}
       />
 
       {/* ---- chat menu ---- */}
@@ -396,19 +393,6 @@ export function ChatWindow() {
             }
           }}
         />
-        {other && (
-          <SheetItem
-            label={iBlocked ? 'Unblock contact' : 'Block contact'}
-            danger={!iBlocked}
-            onClick={() => {
-              setMenuOpen(false);
-              if (iBlocked) void useChatStore.getState().unblockUser(other.id);
-              else if (confirm(`Block ${other.username}? They won't be able to message you.`)) {
-                void useChatStore.getState().blockUser(other.id);
-              }
-            }}
-          />
-        )}
       </BottomSheet>
 
       {/* ---- selected-message options (⋮ top right) ---- */}
@@ -543,12 +527,6 @@ export function ChatWindow() {
         isGroup={item?.chat.type === 'group'}
         members={item?.members ?? []}
         online={!!(other && online[other.id])}
-        blocked={iBlocked}
-        onToggleBlock={() => {
-          if (!other) return;
-          if (iBlocked) void useChatStore.getState().unblockUser(other.id);
-          else void useChatStore.getState().blockUser(other.id);
-        }}
       />
 
       {/* ---- starred ---- */}
@@ -584,8 +562,6 @@ function ContactSheet({
   isGroup,
   members,
   online,
-  blocked,
-  onToggleBlock,
 }: {
   open: boolean;
   onClose: () => void;
@@ -594,8 +570,6 @@ function ContactSheet({
   isGroup: boolean;
   members: Profile[];
   online: boolean;
-  blocked: boolean;
-  onToggleBlock: () => void;
 }) {
   return (
     <CenterModal open={open} onClose={onClose}>
@@ -627,15 +601,6 @@ function ContactSheet({
             </div>
           ))}
         </div>
-      )}
-      {profile && (
-        <button
-          type="button"
-          onClick={onToggleBlock}
-          className="mt-3 w-full rounded-lg border border-red-200 py-2.5 text-[15px] text-red-600 active:bg-red-50"
-        >
-          {blocked ? 'Unblock contact' : 'Block contact'}
-        </button>
       )}
       <button type="button" onClick={onClose} className="mt-2 w-full py-2 text-[15px] text-chat-panel">
         Close

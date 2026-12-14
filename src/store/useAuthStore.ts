@@ -9,10 +9,18 @@ interface AuthState {
   initialized: boolean;
   init: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (email: string, password: string, username: string, displayName: string) => Promise<string | null>;
+  signUp: (
+    email: string,
+    password: string,
+    username: string,
+    displayName: string,
+    gender: 'male' | 'female',
+  ) => Promise<string | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
-  updateProfile: (patch: Partial<Pick<Profile, 'display_name' | 'about' | 'avatar_url' | 'username'>>) => Promise<string | null>;
+  updateProfile: (
+    patch: Partial<Pick<Profile, 'display_name' | 'about' | 'avatar_url' | 'username' | 'gender'>>,
+  ) => Promise<string | null>;
 }
 
 let initPromise: Promise<void> | null = null;
@@ -60,14 +68,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return null;
   },
 
-  signUp: async (email, password, username, displayName) => {
+  signUp: async (email, password, username, displayName, gender) => {
     const cleanUser = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
     if (cleanUser.length < 3) return 'Username must be at least 3 characters (a-z, 0-9, _).';
+    if (gender !== 'male' && gender !== 'female') return 'Please choose Male or Female.';
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: { username: cleanUser, display_name: displayName.trim() || cleanUser },
+        data: {
+          username: cleanUser,
+          display_name: displayName.trim() || cleanUser,
+          gender,
+        },
         emailRedirectTo: undefined,
       },
     });

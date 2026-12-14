@@ -24,6 +24,7 @@ export function NewChatScreen({
   const [results, setResults] = useState<Profile[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
+  const [shortQuery, setShortQuery] = useState(false);
   const [selfMatched, setSelfMatched] = useState<string | null>(null);
   const [selected, setSelected] = useState<Profile[]>([]);
   const [groupName, setGroupName] = useState('');
@@ -37,18 +38,35 @@ export function NewChatScreen({
       setResults([]);
       setSelfMatched(null);
       setSearchError(false);
+      setShortQuery(false);
       return;
     }
+
+    // Two-person search rules:
+    //   "F" → female accounts, "M" → male accounts (single letter shortcuts)
+    //   anything else → must be at least 3 characters (name / username)
+    const lower = term.toLowerCase();
+    const isGenderShortcut = term.length === 1 && (lower === 'f' || lower === 'm');
+    const isNameSearch = term.length >= 3;
+    if (!isGenderShortcut && !isNameSearch) {
+      setResults([]);
+      setSelfMatched(null);
+      setSearchError(false);
+      setShortQuery(true);
+      setSearching(false);
+      return;
+    }
+    setShortQuery(false);
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        // Two-way search: by username OR by (display) name — contains match,
-        // so a single letter like "F" or the person's full name both work.
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .or(`username.ilike.*${term}*,display_name.ilike.*${term}*`)
-          .limit(25);
+        let query = supabase.from('profiles').select('*').limit(25);
+        if (isGenderShortcut) {
+          query = query.eq('gender', lower === 'f' ? 'female' : 'male');
+        } else {
+          query = query.or(`username.ilike.*${term}*,display_name.ilike.*${term}*`);
+        }
+        const { data, error } = await query;
         if (error) throw error;
         const raw = (data ?? []) as Profile[];
         const self = me ? raw.find((p) => p.id === me) : undefined;
@@ -143,7 +161,8 @@ export function NewChatScreen({
           />
         </div>
         <p className="mt-1.5 px-1 text-[11.5px] text-[#8696a0]">
-          You can only search people by their public username — never by email.
+          Type <strong>F</strong> for female accounts, <strong>M</strong> for male accounts,
+          or a name of at least 3 characters — never by email.
         </p>
       </div>
 
@@ -179,7 +198,13 @@ export function NewChatScreen({
             Search failed — check your connection and try again.
           </p>
         )}
-        {q && !searching && !searchError && results.length === 0 && selfMatched && (
+        {q && !searching && !searchError && shortQuery && (
+          <p className="px-6 py-6 text-center text-[13.5px] text-[#667781]">
+            Type at least <strong>3 characters</strong> to search by name — or use{' '}
+            <strong>F</strong> / <strong>M</strong>.
+          </p>
+        )}
+        {q && !searching && !searchError && !shortQuery && results.length === 0 && selfMatched && (
           <div className="px-6 py-6 text-center text-[13.5px] text-[#667781]">
             <p>
               <strong>@{selfMatched}</strong> is your own account — you can&apos;t message
@@ -188,7 +213,7 @@ export function NewChatScreen({
             <p className="mt-1">Search for a different username to start a chat.</p>
           </div>
         )}
-        {q && !searching && !searchError && results.length === 0 && !selfMatched && (
+        {q && !searching && !searchError && !shortQuery && results.length === 0 && !selfMatched && (
           <div className="px-6 py-6 text-center text-[13.5px] text-[#667781]">
             <p>No users found.</p>
             <p className="mt-1">Usernames are unique — check the spelling.</p>

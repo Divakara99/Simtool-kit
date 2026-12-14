@@ -55,8 +55,9 @@ only the secret trigger is needed to re-enter; no re-login.
 
 ### Messaging (Supabase Realtime + Storage)
 - Home tabs: **Chats · Status/Updates · Call History**, search bar, **New Chat** button
-- **Two-way user search**: by **username or display name** (contains match — a single
-  letter like **"F"** or the person's full name both work) — **never email**
+- **Two-person user search** (never email): type **`F`** to find **female** accounts
+  or **`M`** to find **male** accounts (gender chosen at signup / in Settings);
+  any other search must be **at least 3 characters** (display name or username)
 - **1-on-1 and group chats** with realtime `postgres_changes`
 - Text, **emojis**, **reply-to**, **edit**, **delete for me / for everyone**,
   **forward**, **starred messages**
@@ -68,7 +69,8 @@ only the secret trigger is needed to re-enter; no re-login.
   stored in the private **`chat-media`** Storage bucket (signed URLs)
 - **Typing indicators**, **online / last-seen** (Supabase Presence),
   **ticks**: ✓ sent → ✓✓ delivered → ✓✓ blue read
-- Chat controls: **archive · pin · mute · clear · block · export chat** (.txt)
+- Chat controls: **archive · pin · mute · clear · export chat** (.txt)
+  *(account blocking was removed by request)*
 
 ### Two-person privacy
 Designed as a private app for **exactly two people** (one account each):
@@ -77,6 +79,8 @@ Designed as a private app for **exactly two people** (one account each):
   only the avatar, presence and message content visible
 - Emails are never displayed to the other person anywhere in the app (your own
   email only inside your private Settings)
+- Each account picks **Male / Female** at signup (editable in Settings) — that
+  powers the **F / M** people-search shortcuts
 
 ### Real two-way calling (WebRTC + Supabase signaling)
 - Real `getUserMedia({ audio: true, video: true })` / `{ audio: true, video: false }`
@@ -141,7 +145,6 @@ try messaging + audio/video calls live.
 | `message_receipts` | Per-user `delivered` / `read` receipts (the ticks) |
 | `call_logs` | Every call: direction, type, status, duration |
 | `statuses` + `status_views` | 24 h Status/Updates stories |
-| `blocks` | One-way user blocks |
 
 **RLS highlights**
 
@@ -203,12 +206,11 @@ src/
   unlocked (the signaling channel only runs while unlocked).
 - **Panic test**: switch tabs mid-chat → everything disappears back to SIM Toolkit;
   unlock again with 5 taps — no re-login (session persists).
-- Username search is case-insensitive prefix match (`ali` finds `alice`).
+- People search: `F` → all female accounts, `M` → all male accounts; names need
+  ≥ 3 characters (case-insensitive contains).
 
 ## 🛡 Notes
 
-- Blocking is enforced in the client UI (composer disabled, call/menu gated) on top of
-  the `blocks` table; RLS keeps each user's block list private.
 - "Delete for me" and "clear chat (others' messages)" are stored locally per device
   (ids only) — exactly like the real thing: it never touches other people's copies.
 - The app title, tab title and favicon intentionally stay **"SIM Toolkit"**.
